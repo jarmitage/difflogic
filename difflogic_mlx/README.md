@@ -22,6 +22,24 @@ model = nn.Sequential(
 - `GroupSum`.
 - Gradients come from MLX autograd; no custom kernels.
 
+## Export to the C runtime
+
+`difflogic_mlx.export` closes the deployment loop — train in MLX, run anywhere
+the C export runs (host, Bela, Pd/SC, WASM, PRU):
+
+```python
+from difflogic_mlx.export import to_torch, compile_logic_net
+
+net = compile_logic_net(model)        # -> ready-to-call CompiledLogicNet (.so)
+tm = to_torch(model)                  # -> torch difflogic model, for any exporter,
+                                      #    incl. embedded-difflogic's no-GroupSum
+                                      #    CompiledLogicNet and PRU/WASM toolchain
+```
+
+Verified by `tests/test_mlx_export.py`: an MLX-trained model's compiled-C
+predictions are bit-identical to its MLX hard-gate eval. This module is the
+only part of the package that imports torch.
+
 ## What is not ported
 
 - `PackBitsTensor` / bit-packed GPU inference (`tensor_packbits`, `groupbitsum`,
