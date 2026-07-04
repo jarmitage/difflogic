@@ -1,5 +1,9 @@
 import torch
-import difflogic_cuda
+try:
+    import difflogic_cuda
+except ImportError:
+    # The CUDA extension is optional; `implementation='python'` works without it.
+    difflogic_cuda = None
 import numpy as np
 from .functional import bin_op_s, get_unique_connections, GradFactor
 from .packbitstensor import PackBitsTensor
@@ -45,9 +49,12 @@ class LogicLayer(torch.nn.Module):
         self.implementation = implementation
         if self.implementation is None and device == 'cuda':
             self.implementation = 'cuda'
-        elif self.implementation is None and device == 'cpu':
+        elif self.implementation is None:
+            # 'python' is the reference implementation; works on any device (cpu, mps, ...)
             self.implementation = 'python'
         assert self.implementation in ['cuda', 'python'], self.implementation
+        assert not (self.implementation == 'cuda' and difflogic_cuda is None), \
+            'implementation="cuda" requires the difflogic_cuda extension (not installed)'
 
         self.connections = connections
         assert self.connections in ['random', 'unique'], self.connections
@@ -94,10 +101,8 @@ class LogicLayer(torch.nn.Module):
     def forward_python(self, x):
         assert x.shape[-1] == self.in_dim, (x[0].shape[-1], self.in_dim)
 
-        if self.indices[0].dtype == torch.int64 or self.indices[1].dtype == torch.int64:
-            print(self.indices[0].dtype, self.indices[1].dtype)
+        if self.indices[0].dtype != torch.int64 or self.indices[1].dtype != torch.int64:
             self.indices = self.indices[0].long(), self.indices[1].long()
-            print(self.indices[0].dtype, self.indices[1].dtype)
 
         a, b = x[..., self.indices[0]], x[..., self.indices[1]]
         if self.training:

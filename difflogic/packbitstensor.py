@@ -1,4 +1,8 @@
-import difflogic_cuda
+try:
+    import difflogic_cuda
+except ImportError:
+    # The CUDA extension is optional; PackBitsTensor requires it and raises on use.
+    difflogic_cuda = None
 import torch
 import numpy as np
 
